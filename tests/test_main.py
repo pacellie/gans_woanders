@@ -8,6 +8,7 @@ import pytest
 from trinkgeld.calculation import calculate_tip_week, get_undistributed_tip_days, split_tip
 from trinkgeld.hours import decimal_from_hours, hours_from_decimal
 from trinkgeld.report import calculate_output_excel
+from trinkgeld.timesheet import read_worked_hours
 from trinkgeld.week import days
 
 
@@ -129,7 +130,7 @@ def test_only_worked_shifts_count():
         'Sick': [('Mo', 'K (b)', '08:00'), ('Di', 'K', '00:00')],
         'Vacation': [('Mo', 'U (b)', '08:00'), ('Di', 'U', '00:00')],
     })
-    week, _, _ = calculate_tip_week(xl, tips(Mo=80, Di=10))
+    week, _ = calculate_tip_week(read_worked_hours(xl), tips(Mo=80, Di=10))
 
     assert week['Mo']['metadata']['total_hours'] == 8
     for name in ['Sick', 'Vacation']:
@@ -141,19 +142,19 @@ def test_only_worked_shifts_count():
 
 def test_overview_sheet_is_not_an_employee_and_names_are_sorted():
     xl = make_timesheet({'Ben': [('Mo', 'A', '01:00')], 'Anna': [('Mo', 'A', '01:00')]})
-    _, employee_names, _ = calculate_tip_week(xl, tips())
+    _, employee_names = calculate_tip_week(read_worked_hours(xl), tips())
     assert employee_names == ['Anna', 'Ben']
 
 
 def test_two_shifts_on_one_day_are_added():
     xl = make_timesheet({'Anna': [('Fr', 'A', '03:30'), ('Fr', 'A', '02:15')]})
-    week, _, _ = calculate_tip_week(xl, tips(Fr=10))
+    week, _ = calculate_tip_week(read_worked_hours(xl), tips(Fr=10))
     assert hours_from_decimal(week['Fr']['employees']['Anna']['hours']) == '05:45'
 
 
 def test_entries_land_on_their_weekday():
     xl = make_timesheet({'Anna': [(day, 'A', f'0{i + 1}:00') for i, day in enumerate(days)]})
-    week, _, _ = calculate_tip_week(xl, tips())
+    week, _ = calculate_tip_week(read_worked_hours(xl), tips())
     for i, day in enumerate(days):
         assert week[day]['employees']['Anna']['hours'] == i + 1
     assert week['We']['employees']['Anna']['hours'] == sum(range(1, 8))
@@ -174,7 +175,7 @@ def make_busy_week():
 
 def test_payouts_add_up_per_day_and_week():
     daily_tips = tips(Mo=16.1, Di=14.2, Mi=12, Do=1.5, Fr=4, Sa=3.8, So=8)
-    week, _, _ = calculate_tip_week(make_busy_week(), daily_tips)
+    week, _ = calculate_tip_week(read_worked_hours(make_busy_week()), daily_tips)
 
     for day in days:
         paid = sum(cents(e['tip']) for e in week[day]['employees'].values())
@@ -189,14 +190,14 @@ def test_employee_sick_all_week_gets_nothing():
         'Anna': [(day, 'A', '06:00') for day in days],
         'Sick': [(day, 'K (b)', '08:00') for day in days],
     })
-    week, _, _ = calculate_tip_week(xl, tips(**{day: 10 for day in days}))
+    week, _ = calculate_tip_week(read_worked_hours(xl), tips(**{day: 10 for day in days}))
     assert week['We']['employees']['Sick'] == {'hours': 0, 'tip': 0}
     assert week['We']['employees']['Anna']['tip'] == 70
 
 
 def test_closed_day_with_tips_is_reported_and_does_not_crash():
     xl = make_timesheet({'Anna': [('Di', 'A', '05:00')]})
-    week, employee_names, _ = calculate_tip_week(xl, tips(Mo=20, Di=10))
+    week, employee_names = calculate_tip_week(read_worked_hours(xl), tips(Mo=20, Di=10))
 
     assert get_undistributed_tip_days(week) == ['Montag']
     assert week['Mo']['employees']['Anna']['tip'] == 0
@@ -205,7 +206,7 @@ def test_closed_day_with_tips_is_reported_and_does_not_crash():
 
 def test_closed_day_without_tips_is_not_reported():
     xl = make_timesheet({'Anna': [('Di', 'A', '05:00')]})
-    week, _, _ = calculate_tip_week(xl, tips(Di=10))
+    week, _ = calculate_tip_week(read_worked_hours(xl), tips(Di=10))
     assert get_undistributed_tip_days(week) == []
 
 
@@ -215,7 +216,7 @@ EURO = '"€"#,##0.00'
 
 
 def render(employees, daily_tips):
-    week, employee_names, _ = calculate_tip_week(make_timesheet(employees), daily_tips)
+    week, employee_names = calculate_tip_week(read_worked_hours(make_timesheet(employees)), daily_tips)
     return openpyxl.load_workbook(calculate_output_excel(week, employee_names)).active
 
 

@@ -1,6 +1,5 @@
 """Splitting the daily tips among employees and summarising the week."""
 
-from trinkgeld.timesheet import get_employee_names, parse_input_excel_for_employees
 from trinkgeld.week import create_week, day_titles, days
 
 
@@ -62,11 +61,20 @@ def get_undistributed_tip_days(week):
     ]
 
 
-def calculate_tip_week(xl, total_daily_tips):
-    weekly_employee_names, employee_names = get_employee_names(xl)
+def calculate_tip_week(worked_hours, total_daily_tips):
+    """Build the week from worked hours ({employee: {day: hours}}) and daily tips ({day: tip}), and split the tips.
+
+    Returns the week and the sorted employee names.
+    """
+    employee_names = sorted(worked_hours)
     week = create_week(total_daily_tips, employee_names)
-    parse_input_excel_for_employees(xl, weekly_employee_names, week)
+
+    for employee_name, hours_by_day in worked_hours.items():
+        for day, hours in hours_by_day.items():
+            week[day]['metadata']['total_hours'] += hours
+            week[day]['employees'][employee_name]['hours'] += hours
+
     calculate_tips(week)
     calculate_summary(week)
 
-    return week, employee_names, weekly_employee_names
+    return week, employee_names

@@ -3,6 +3,7 @@ import streamlit as st
 
 from trinkgeld.calculation import calculate_tip_week, get_undistributed_tip_days
 from trinkgeld.report import calculate_output_excel
+from trinkgeld.timesheet import read_worked_hours
 from trinkgeld.week import day_titles, days
 
 
@@ -21,11 +22,11 @@ def main():
     uploaded_file = st.file_uploader('Bitte Excel Datei hochladen', type=['xls', 'xlsx'])
 
     if uploaded_file is not None:
-        xl = pd.ExcelFile(uploaded_file)
+        worked_hours = read_worked_hours(pd.ExcelFile(uploaded_file))
 
         st.write(f'Trinkgeld wurde berechnet')
 
-        week, employee_names, weekly_employee_names = calculate_tip_week(xl, total_daily_tips)
+        week, employee_names = calculate_tip_week(worked_hours, total_daily_tips)
 
         undistributed_tip_days = get_undistributed_tip_days(week)
         if undistributed_tip_days:
