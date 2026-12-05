@@ -1,0 +1,61 @@
+"""Shared test helpers (plain functions, imported by the test modules)."""
+
+from io import BytesIO
+
+import openpyxl
+import pandas as pd
+
+from trinkgeld.week import days
+
+
+def cents(amount):
+    return round(amount * 100)
+
+
+def tips(**per_day):
+    """Daily tips, 0 for every day not given: tips(Mo=10, Di=5)."""
+    return {day: float(per_day.get(day, 0)) for day in days}
+
+
+# Fake timesheet in the layout of the time-tracking export
+
+DAY_DATES = {
+    'Mo': 'Mo 16.11.2026', 'Di': 'Di 17.11.2026', 'Mi': 'Mi 18.11.2026', 'Do': 'Do 19.11.2026',
+    'Fr': 'Fr 20.11.2026', 'Sa': 'Sa 21.11.2026', 'So': 'So 22.11.2026',
+}
+
+
+def make_timesheet(employees):
+    """employees: {name: [(day, typ, duration 'HH:MM'), ...]} -> pd.ExcelFile
+
+    Mirrors the real export: an 'Übersicht' sheet, then one sheet per employee with a few
+    metadata rows, a header row starting with 'Tag', one row per entry and a 'Summe:' row.
+    """
+    wb = openpyxl.Workbook()
+    overview = wb.active
+    overview.title = 'Übersicht'
+    overview.append(['Übersicht'])
+    overview.append(['PersNr', 'Name', 'Tage mit Abw.', 'Tage mit Arb.*', 'Dauer netto (h)**'])
+    for name in employees:
+        overview.append(['-', name, 0, 0, '00:00'])
+
+    for name, entries in employees.items():
+        ws = wb.create_sheet(name)
+        ws.append([name])
+        ws.append(['Abrechnungszeitraum:', '16.11.2026 - 22.11.2026'])
+        ws.append(['Exportdatum:', '25.11.2026 - 20:27'])
+        ws.append(['Personalnummer:', 1])
+        ws.append([])
+        ws.append(['Tag', 'Typ', 'Startzeit', 'Endzeit', 'Pause (min)', 'Dauer netto (h)'])
+        for day, typ, duration in entries:
+            if typ == 'A':
+                ws.append([DAY_DATES[day], typ, '17:00', '23:00', 30, duration])
+            else:
+                # absences have 00:00 as start and end time, not an empty cell
+                ws.append([DAY_DATES[day], typ, '00:00', '00:00', '-', duration])
+        ws.append(['Summe:', None, None, None, '30 min', '99:99'])
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return pd.ExcelFile(output)
