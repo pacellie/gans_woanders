@@ -3,9 +3,28 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal, cast, get_args
 
-days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+# Types for the domain. They are used in signatures across the package, so a dict's meaning is visible from its type.
+DayKey = Literal['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+EmployeeName = str
+DailyTips = dict[DayKey, float]  # the tip per day in euros, e.g. {'Mo': 16.1, 'Di': 0, …}
+HoursByDay = dict[DayKey, float]  # one employee's worked hours per day, e.g. {'Mo': 6.0, 'Fr': 5.75}
+WorkedHours = dict[EmployeeName, HoursByDay]  # worked hours per employee and day, e.g. {'Anna': {'Mo': 6.0}, 'Ben': {}}
+
+days: list[DayKey] = list(get_args(DayKey))
 day_titles = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+
+
+def to_day_key(text: str) -> DayKey:
+    """Check that text is a day key ('Mo' … 'So') and return it typed as DayKey.
+
+    Raises:
+        ValueError: If text isn't a day key.
+    """
+    if text not in days:
+        raise ValueError(f"Unbekannter Wochentag '{text}', erwartet: {', '.join(days)}")
+    return cast(DayKey, text)
 
 
 @dataclass
@@ -20,7 +39,7 @@ class Day:
     """One day of the week (or the whole week): its total tip and every employee's hours and tip."""
     title: str  # 'Montag', … or 'Woche' for the week total
     total_tip: float
-    employees: dict[str, EmployeeDay] = field(default_factory=dict)
+    employees: dict[EmployeeName, EmployeeDay] = field(default_factory=dict)
 
     @property
     def total_hours(self) -> float:
@@ -48,8 +67,8 @@ class Day:
 @dataclass
 class Week:
     """A week of tips: the days 'Mo' … 'So', each with an EmployeeDay for every employee."""
-    employee_names: list[str]  # sorted
-    days: dict[str, Day]  # 'Mo' … 'So' -> Day
+    employee_names: list[EmployeeName]  # sorted
+    days: dict[DayKey, Day]
 
     @property
     def total(self) -> Day:
@@ -67,7 +86,7 @@ class Week:
         )
 
 
-def create_week(total_daily_tips: dict[str, float], employee_names: list[str]) -> Week:
+def create_week(total_daily_tips: DailyTips, employee_names: list[EmployeeName]) -> Week:
     """Create a week with the given daily tips and no worked hours yet.
 
     Args:

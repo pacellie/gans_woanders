@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from trinkgeld.week import Week, create_week
+from trinkgeld.week import DailyTips, EmployeeName, Week, WorkedHours, create_week
 
 
-def split_tip(total_tip: float, hours_by_employee: dict[str, float]) -> dict[str, float]:
+def split_tip(total_tip: float, hours_by_employee: dict[EmployeeName, float]) -> dict[EmployeeName, float]:
     """Split a day's tip among employees in proportion to their worked hours.
 
     Works in whole cents: everyone is rounded down, then the leftover cents go to the
@@ -21,7 +21,7 @@ def split_tip(total_tip: float, hours_by_employee: dict[str, float]) -> dict[str
     """
     total_hours = sum(hours_by_employee.values())
     if total_hours == 0:
-        return { employee_name: 0 for employee_name in hours_by_employee }
+        return { employee_name: 0.0 for employee_name in hours_by_employee }
 
     total_cents = round(total_tip * 100)
     exact_cents = { employee_name: total_cents * hours / total_hours for employee_name, hours in hours_by_employee.items() }
@@ -35,7 +35,7 @@ def split_tip(total_tip: float, hours_by_employee: dict[str, float]) -> dict[str
     return { employee_name: c / 100 for employee_name, c in cents.items() }
 
 
-def calculate_tip_week(worked_hours: dict[str, dict[str, float]], total_daily_tips: dict[str, float]) -> Week:
+def calculate_tip_week(worked_hours: WorkedHours, total_daily_tips: DailyTips) -> Week:
     """Build the week from the worked hours and split each day's tip among the employees who worked that day.
 
     Args:
@@ -49,8 +49,8 @@ def calculate_tip_week(worked_hours: dict[str, dict[str, float]], total_daily_ti
     week = create_week(total_daily_tips, sorted(worked_hours))
 
     for employee_name, hours_by_day in worked_hours.items():
-        for day, hours in hours_by_day.items():
-            week.days[day].employees[employee_name].hours += hours
+        for day_key, hours in hours_by_day.items():
+            week.days[day_key].employees[employee_name].hours += hours
 
     for day in week.days.values():
         hours_by_employee = { employee_name: employee.hours for employee_name, employee in day.employees.items() }

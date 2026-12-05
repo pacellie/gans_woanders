@@ -15,5 +15,5 @@ def decimal_from_hours(hours: str) -> float:
     The result is not rounded: rounding here would add up over many shifts (3 x '00:20' would give
     0.99 instead of 1.0 hours). Round only for display.
     """
-    hours, minutes = map(int, hours.split(':'))
-    return hours + (minutes / 60)
+    whole_hours, minutes = map(int, hours.split(':'))
+    return whole_hours + (minutes / 60)

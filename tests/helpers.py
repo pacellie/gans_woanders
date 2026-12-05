@@ -7,7 +7,7 @@ from io import BytesIO
 import openpyxl
 import pandas as pd
 
-from trinkgeld.week import days
+from trinkgeld.week import DailyTips, days
 
 
 def cents(amount: float) -> int:
@@ -15,7 +15,7 @@ def cents(amount: float) -> int:
     return round(amount * 100)
 
 
-def tips(**per_day: float) -> dict[str, float]:
+def tips(**per_day: float) -> DailyTips:
     """Build daily tips for all days, 0 for every day not given, e.g. tips(Mo=10, Di=5)."""
     return {day: float(per_day.get(day, 0)) for day in days}
 
@@ -36,7 +36,8 @@ def make_timesheet(employees: dict[str, list[tuple[str, str, str]]]) -> pd.Excel
 
     Args:
         employees: The entries per employee as (day, Typ, duration), e.g.
-            {'Anna': [('Mo', 'A', '06:00'), ('Di', 'K (b)', '08:00')]}.
+            {'Anna': [('Mo', 'A', '06:00'), ('Di', 'K (b)', '08:00')]}. A day that isn't a day key
+            is written to 'Tag' as given.
 
     Returns:
         The export, opened like the app opens an upload.
@@ -58,11 +59,12 @@ def make_timesheet(employees: dict[str, list[tuple[str, str, str]]]) -> pd.Excel
         ws.append([])
         ws.append(['Tag', 'Typ', 'Startzeit', 'Endzeit', 'Pause (min)', 'Dauer netto (h)'])
         for day, typ, duration in entries:
+            tag = DAY_DATES.get(day, day)  # a day key, or any other text to test unexpected formats
             if typ == 'A':
-                ws.append([DAY_DATES[day], typ, '17:00', '23:00', 30, duration])
+                ws.append([tag, typ, '17:00', '23:00', 30, duration])
             else:
                 # absences have 00:00 as start and end time, not an empty cell
-                ws.append([DAY_DATES[day], typ, '00:00', '00:00', '-', duration])
+                ws.append([tag, typ, '00:00', '00:00', '-', duration])
         ws.append(['Summe:', None, None, None, '30 min', '99:99'])
 
     output = BytesIO()

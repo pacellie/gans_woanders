@@ -19,9 +19,10 @@ Tests (pytest, in `tests/`):
 pip install -r requirements-dev.txt
 pytest                                                       # all tests
 pytest tests/test_timesheet.py::test_only_worked_shifts_count   # a single test
+mypy                                                         # strict type check of trinkgeld/ and main.py (mypy.ini)
 ```
 
-There is no linter or build step. `requirements.txt` is what Streamlit Cloud installs, so test-only dependencies go in `requirements-dev.txt`. The dev container (`.devcontainer/`, Python 3.11) installs requirements and starts the app automatically.
+Run both `pytest` and `mypy` before committing. There is no linter or build step. `requirements.txt` is what Streamlit Cloud installs, so test-only dependencies go in `requirements-dev.txt`. The dev container (`.devcontainer/`, Python 3.11) installs requirements and starts the app automatically.
 
 **Deployment:** pushing to `main` redeploys the app on Streamlit Community Cloud (https://ganswoanders-trinkgeld.streamlit.app/).
 
@@ -46,7 +47,8 @@ Dependencies go one way: `main` uses `timesheet`, `calculation` and `report`, wh
 ## Conventions
 
 - Every module, class and function has a docstring in Google style: a one-line summary, more lines only for what isn't obvious, and `Args`/`Returns` (with example values) only where dict shapes or units aren't clear from the names.
-- Type hints on all functions, with `from __future__ import annotations` at the top of each module.
+- Type hints on all functions, with `from __future__ import annotations` at the top of each module. mypy runs in strict mode on `trinkgeld/` and `main.py`; tests aren't type-checked.
+- Use the domain types from `week.py` (`DayKey`, `EmployeeName`, `DailyTips`, `HoursByDay`, `WorkedHours`) instead of spelling out `dict[str, …]`. `DayKey` is a `Literal`, so mypy catches typos like `'MO'`. Text from outside (the export) becomes a `DayKey` via `to_day_key`, which raises `ValueError` for anything else.
 - Comments explain *why* (format quirks of the export, design decisions), not what the code does.
 
 ## Gotchas

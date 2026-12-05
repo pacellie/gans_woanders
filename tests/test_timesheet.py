@@ -1,3 +1,5 @@
+import pytest
+
 from helpers import make_timesheet, tips
 from trinkgeld.calculation import calculate_tip_week
 from trinkgeld.timesheet import read_worked_hours
@@ -32,6 +34,12 @@ def test_two_shifts_on_one_day_are_added():
 def test_entries_land_on_their_weekday():
     xl = make_timesheet({'Anna': [(day, 'A', f'0{i + 1}:00') for i, day in enumerate(days)]})
     assert read_worked_hours(xl) == {'Anna': {day: i + 1 for i, day in enumerate(days)}}
+
+
+def test_unexpected_day_format_fails_with_clear_message():
+    xl = make_timesheet({'Anna': [('16.11.2026', 'A', '06:00')]})
+    with pytest.raises(ValueError, match="Unbekannter Wochentag '16'"):
+        read_worked_hours(xl)
 
 
 def test_absences_earn_no_tip_end_to_end():

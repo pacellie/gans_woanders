@@ -10,7 +10,7 @@ import streamlit as st
 from trinkgeld.calculation import calculate_tip_week, get_undistributed_tip_days
 from trinkgeld.report import calculate_output_excel
 from trinkgeld.timesheet import read_worked_hours
-from trinkgeld.week import day_titles, days
+from trinkgeld.week import DailyTips, day_titles, days
 
 
 def main() -> None:
@@ -18,7 +18,7 @@ def main() -> None:
 
     Streamlit reruns this on every input change, so the report is recalculated whenever the tips change.
     """
-    total_daily_tips = {}
+    total_daily_tips: DailyTips = {}
 
     st.title('Trinkgeld Rechner')
 

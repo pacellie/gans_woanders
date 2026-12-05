@@ -39,6 +39,8 @@ def calculate_output_excel(week: Week) -> BytesIO:
     """
     wb = Workbook()
     ws = wb.active
+    # openpyxl types wb.active as optional; a new workbook always has one worksheet
+    assert isinstance(ws, Worksheet)
 
     report_days = list(week.days.values()) + [week.total]
     columns = [get_column_letter(i) for i in range(1, FIRST_DAY_COLUMN + COLUMNS_PER_DAY * len(report_days))]
