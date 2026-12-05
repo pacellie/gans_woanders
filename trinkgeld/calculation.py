@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from trinkgeld.week import DailyTips, EmployeeName, Week, WorkedHours, create_week
 
 
@@ -35,18 +37,19 @@ def split_tip(total_tip: float, hours_by_employee: dict[EmployeeName, float]) ->
     return { employee_name: c / 100 for employee_name, c in cents.items() }
 
 
-def calculate_tip_week(worked_hours: WorkedHours, total_daily_tips: DailyTips) -> Week:
+def calculate_tip_week(worked_hours: WorkedHours, total_daily_tips: DailyTips, start: date) -> Week:
     """Build the week from the worked hours and split each day's tip among the employees who worked that day.
 
     Args:
         worked_hours: Worked hours per employee and day, as returned by timesheet.read_worked_hours,
             e.g. {'Anna': {'Mo': 6.0}, 'Ben': {}}.
         total_daily_tips: The tip per day in euros, for every day 'Mo' … 'So', e.g. {'Mo': 16.1, 'Di': 0, …}.
+        start: The week's Monday, as returned by timesheet.read_week_start.
 
     Returns:
         The week with hours and tips per employee and day; Week.total has the whole week.
     """
-    week = create_week(total_daily_tips, sorted(worked_hours))
+    week = create_week(total_daily_tips, sorted(worked_hours), start)
 
     for employee_name, hours_by_day in worked_hours.items():
         for day_key, hours in hours_by_day.items():

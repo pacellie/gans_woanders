@@ -1,8 +1,10 @@
+from datetime import date
+
 import pytest
 
-from helpers import make_timesheet, tips
+from helpers import WEEK_START, make_timesheet, tips
 from trinkgeld.calculation import calculate_tip_week
-from trinkgeld.timesheet import read_worked_hours
+from trinkgeld.timesheet import read_week_start, read_worked_hours
 from trinkgeld.week import EmployeeDay, days
 
 
@@ -48,8 +50,33 @@ def test_absences_earn_no_tip_end_to_end():
         'Ben': [('Mo', 'A', '02:00')],
         'Sick': [('Mo', 'K (b)', '08:00')],
     })
-    week = calculate_tip_week(read_worked_hours(xl), tips(Mo=80))
+    week = calculate_tip_week(read_worked_hours(xl), tips(Mo=80), WEEK_START)
 
     assert week.days['Mo'].employees['Anna'].tip == 60
     assert week.days['Mo'].employees['Ben'].tip == 20
     assert week.total.employees['Sick'] == EmployeeDay(hours=0, tip=0)
+
+
+def test_week_start_is_the_monday():
+    xl = make_timesheet({'Anna': [('Fr', 'A', '06:00')]}, week_start=date(2026, 11, 9))
+    assert read_week_start(xl) == date(2026, 11, 9)
+
+
+def test_week_start_from_absences_only():
+    xl = make_timesheet({'Sick': [('Mi', 'K (b)', '08:00')]})
+    assert read_week_start(xl) == WEEK_START
+
+
+def test_week_start_rejects_file_with_several_weeks():
+    xl = make_timesheet({
+        'Anna': [('Mo', 'A', '06:00')],
+        'Ben': [('Mo 23.11.2026', 'A', '06:00')],
+    })
+    with pytest.raises(ValueError, match='mehreren Wochen'):
+        read_week_start(xl)
+
+
+def test_week_start_needs_a_dated_entry():
+    xl = make_timesheet({'Anna': []})
+    with pytest.raises(ValueError, match='keine Einträge mit Datum'):
+        read_week_start(xl)

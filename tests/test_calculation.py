@@ -1,6 +1,6 @@
 import random
 
-from helpers import cents, tips
+from helpers import WEEK_START, cents, tips
 from trinkgeld.calculation import calculate_tip_week, get_undistributed_tip_days, split_tip
 from trinkgeld.week import EmployeeDay, days
 
@@ -46,13 +46,13 @@ def test_split_tip_without_tip_gives_nobody_anything():
 # Whole week
 
 def test_employee_names_are_sorted():
-    week = calculate_tip_week({'Ben': {}, 'Anna': {}}, tips())
+    week = calculate_tip_week({'Ben': {}, 'Anna': {}}, tips(), WEEK_START)
     assert week.employee_names == ['Anna', 'Ben']
 
 
 def test_hours_are_summed_per_day_and_week():
     worked_hours = {'Anna': {'Mo': 6, 'Di': 4}, 'Ben': {'Mo': 2}}
-    week = calculate_tip_week(worked_hours, tips(Mo=80, Di=10))
+    week = calculate_tip_week(worked_hours, tips(Mo=80, Di=10), WEEK_START)
 
     assert week.days['Mo'].total_hours == 8
     assert week.days['Di'].total_hours == 4
@@ -68,7 +68,7 @@ def test_payouts_add_up_per_day_and_week():
         for i in range(12)
     }
     daily_tips = tips(Mo=16.1, Di=14.2, Mi=12, Do=1.5, Fr=4, Sa=3.8, So=8)
-    week = calculate_tip_week(worked_hours, daily_tips)
+    week = calculate_tip_week(worked_hours, daily_tips, WEEK_START)
 
     for day in days:
         paid = sum(cents(e.tip) for e in week.days[day].employees.values())
@@ -80,17 +80,17 @@ def test_payouts_add_up_per_day_and_week():
 
 def test_employee_without_worked_hours_gets_nothing():
     worked_hours = {'Anna': {day: 6 for day in days}, 'Sick': {}}
-    week = calculate_tip_week(worked_hours, tips(**{day: 10 for day in days}))
+    week = calculate_tip_week(worked_hours, tips(**{day: 10 for day in days}), WEEK_START)
     assert week.total.employees['Sick'] == EmployeeDay(hours=0, tip=0)
     assert week.total.employees['Anna'].tip == 70
 
 
 def test_closed_day_with_tips_is_reported():
-    week = calculate_tip_week({'Anna': {'Di': 5}}, tips(Mo=20, Di=10))
+    week = calculate_tip_week({'Anna': {'Di': 5}}, tips(Mo=20, Di=10), WEEK_START)
     assert get_undistributed_tip_days(week) == ['Montag']
     assert week.days['Mo'].employees['Anna'].tip == 0
 
 
 def test_closed_day_without_tips_is_not_reported():
-    week = calculate_tip_week({'Anna': {'Di': 5}}, tips(Di=10))
+    week = calculate_tip_week({'Anna': {'Di': 5}}, tips(Di=10), WEEK_START)
     assert get_undistributed_tip_days(week) == []

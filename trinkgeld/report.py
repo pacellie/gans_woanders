@@ -1,8 +1,8 @@
-"""Writing the weekly tip report as an Excel file.
+"""Writing the tip report as an Excel file: one sheet per week, plus a summary sheet 'Gesamt' for several weeks.
 
-Layout: column A lists the employees from row 6 on. Each day (and the week, 'Woche') takes a block of three
-columns starting at B, E, H, … W: hours as HH:MM, decimal hours, tip. Rows 1-4 hold the day's title and totals,
-row 5 the column headers.
+Layout of a week sheet: column A lists the employees from row 6 on. Each day (and the week, 'Woche') takes a block
+of three columns starting at B, E, H, … W: hours as HH:MM, decimal hours, tip. Rows 1-4 hold the day's title and
+totals, row 5 the column headers. The summary sheet has the same layout, with one block per week and then 'Gesamt'.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from trinkgeld.hours import hours_from_decimal
-from trinkgeld.week import Day, Week
+from trinkgeld.week import Day, EmployeeName, Week, sum_days
 
 EURO_FORMAT = '"€"#,##0.00'
 HOURS_FORMAT = '0.00'
@@ -25,41 +25,69 @@ EMPLOYEE_START_ROW = 6
 FIRST_DAY_COLUMN = 2  # B
 COLUMNS_PER_DAY = 3
 
+SUMMARY_TITLE = 'Gesamt'
+
 THIN = Side(border_style='thin', color='000000')
 
 
-def calculate_output_excel(week: Week) -> BytesIO:
-    """Write the week as an Excel report: one block of columns per day, then the week total ('Woche').
+def calculate_output_excel(weeks: list[Week]) -> BytesIO:
+    """Write the weeks as an Excel report: one sheet per week, plus a summary sheet 'Gesamt' for several weeks.
 
     Args:
-        week: The calculated week, as returned by calculation.calculate_tip_week.
+        weeks: The calculated weeks, as returned by calculation.calculate_tip_week, sorted by start.
 
     Returns:
         The .xlsx file in memory, positioned at the start, ready for st.download_button.
     """
     wb = Workbook()
-    ws = wb.active
     # openpyxl types wb.active as optional; a new workbook always has one worksheet
-    assert isinstance(ws, Worksheet)
+    first_sheet = wb.active
+    assert isinstance(first_sheet, Worksheet)
+    wb.remove(first_sheet)
 
-    report_days = list(week.days.values()) + [week.total]
-    columns = [get_column_letter(i) for i in range(1, FIRST_DAY_COLUMN + COLUMNS_PER_DAY * len(report_days))]
+    if len(weeks) > 1:
+        write_summary_sheet(wb.create_sheet(SUMMARY_TITLE), weeks)
 
-    for column in columns:
-        ws.column_dimensions[column].width = COLUMN_WIDTH
-    set_borders(ws, columns, end_row=EMPLOYEE_START_ROW + len(week.employee_names))
-    write_employee_column(ws, week.employee_names)
-
-    for i, day in enumerate(report_days):
-        first_column = FIRST_DAY_COLUMN + COLUMNS_PER_DAY * i
-        day_columns = [get_column_letter(first_column + offset) for offset in range(COLUMNS_PER_DAY)]
-        write_day(ws, day_columns, day, week.employee_names)
+    for week in weeks:
+        write_report_sheet(wb.create_sheet(week.label), list(week.days.values()) + [week.total], week.employee_names)
 
     output = BytesIO()
     wb.save(output)
     output.seek(0)
 
     return output
+
+
+def write_summary_sheet(ws: Worksheet, weeks: list[Week]) -> None:
+    """Write the summary over several weeks: one block per week, then the sum of all weeks.
+
+    It has the layout of a week sheet, with the weeks in place of the days. The weeks can have different
+    employees (someone joined or left), so the sheet lists all of them.
+    """
+    employee_names = sorted({employee_name for week in weeks for employee_name in week.employee_names})
+    week_totals = [sum_days(week.label, week.days.values(), employee_names) for week in weeks]
+    write_report_sheet(ws, week_totals + [sum_days(SUMMARY_TITLE, week_totals, employee_names)], employee_names)
+
+
+def write_report_sheet(ws: Worksheet, report_days: list[Day], employee_names: list[EmployeeName]) -> None:
+    """Write a sheet: the employees in column A, then a block of three columns for each of report_days.
+
+    Args:
+        ws: The sheet to write.
+        report_days: The blocks, e.g. the days 'Mo' … 'So' and the week total.
+        employee_names: All employees, in report order. Every block must have an EmployeeDay for each of them.
+    """
+    columns = [get_column_letter(i) for i in range(1, FIRST_DAY_COLUMN + COLUMNS_PER_DAY * len(report_days))]
+
+    for column in columns:
+        ws.column_dimensions[column].width = COLUMN_WIDTH
+    set_borders(ws, columns, end_row=EMPLOYEE_START_ROW + len(employee_names))
+    write_employee_column(ws, employee_names)
+
+    for i, day in enumerate(report_days):
+        first_column = FIRST_DAY_COLUMN + COLUMNS_PER_DAY * i
+        day_columns = [get_column_letter(first_column + offset) for offset in range(COLUMNS_PER_DAY)]
+        write_day(ws, day_columns, day, employee_names)
 
 
 def set_borders(ws: Worksheet, columns: list[str], end_row: int) -> None:

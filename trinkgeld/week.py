@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from typing import Literal, get_args
 
 # Types for the domain. They are used in signatures across the package, so a dict's meaning is visible from its type.
@@ -14,6 +16,19 @@ WorkedHours = dict[EmployeeName, HoursByDay]  # worked hours per employee and da
 
 days: list[DayKey] = list(get_args(DayKey))
 day_titles = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+
+
+def week_label(start: date) -> str:
+    """Name a week by its ISO calendar week and dates, e.g. 'KW 47 (16.11.-22.11.2026)'.
+
+    The label is also the week's sheet name in the report, so it stays under Excel's 31 characters
+    and avoids the characters Excel forbids there (: \\ / ? * [ ]).
+
+    Args:
+        start: The week's Monday.
+    """
+    end = start + timedelta(days=6)
+    return f'KW {start.isocalendar()[1]:02} ({start:%d.%m.}-{end:%d.%m.%Y})'
 
 
 def to_day_key(text: str) -> DayKey:
@@ -70,36 +85,59 @@ class Day:
 @dataclass
 class Week:
     """A week of tips: the days 'Mo' … 'So', each with an EmployeeDay for every employee."""
+    start: date  # the Monday
     employee_names: list[EmployeeName]  # sorted
     days: dict[DayKey, Day]
 
     @property
+    def label(self) -> str:
+        """The week's name in the UI and the report, e.g. 'KW 47 (16.11.-22.11.2026)'."""
+        return week_label(self.start)
+
+    @property
     def total(self) -> Day:
         """The whole week as one Day titled 'Woche', with tips and hours summed per employee."""
-        return Day(
-            title='Woche',
-            total_tip=sum(day.total_tip for day in self.days.values()),
-            employees={
-                employee_name: EmployeeDay(
-                    hours=sum(day.employees[employee_name].hours for day in self.days.values()),
-                    tip=round(sum(day.employees[employee_name].tip for day in self.days.values()), 2),
-                )
-                for employee_name in self.employee_names
-            },
-        )
+        return sum_days('Woche', self.days.values(), self.employee_names)
 
 
-def create_week(total_daily_tips: DailyTips, employee_names: list[EmployeeName]) -> Week:
+def sum_days(title: str, days_to_sum: Iterable[Day], employee_names: list[EmployeeName]) -> Day:
+    """Add up several days (or weeks' totals) into one Day: total tips, and hours and tips per employee.
+
+    An employee missing from one of the days counts as 0 hours and 0 tip there. That happens when summing
+    weeks, because each week only has the employees of its own timesheet.
+
+    Args:
+        title: The title of the sum, e.g. 'Woche' or 'Gesamt'.
+        days_to_sum: The days to add up.
+        employee_names: The employees of the sum, in report order.
+    """
+    summands = list(days_to_sum)
+    return Day(
+        title=title,
+        total_tip=sum(day.total_tip for day in summands),
+        employees={
+            employee_name: EmployeeDay(
+                hours=sum(day.employees.get(employee_name, EmployeeDay()).hours for day in summands),
+                tip=round(sum(day.employees.get(employee_name, EmployeeDay()).tip for day in summands), 2),
+            )
+            for employee_name in employee_names
+        },
+    )
+
+
+def create_week(total_daily_tips: DailyTips, employee_names: list[EmployeeName], start: date) -> Week:
     """Create a week with the given daily tips and no worked hours yet.
 
     Args:
         total_daily_tips: The tip per day in euros, for every day 'Mo' … 'So'.
         employee_names: All employees; each day gets an empty EmployeeDay for each of them.
+        start: The week's Monday.
 
     Returns:
         The empty week.
     """
     return Week(
+        start=start,
         employee_names=list(employee_names),
         days={
             day: Day(
