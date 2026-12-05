@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal, cast, get_args
+from typing import Literal, get_args
 
 # Types for the domain. They are used in signatures across the package, so a dict's meaning is visible from its type.
 DayKey = Literal['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
@@ -22,9 +22,12 @@ def to_day_key(text: str) -> DayKey:
     Raises:
         ValueError: If text isn't a day key.
     """
-    if text not in days:
-        raise ValueError(f"Unbekannter Wochentag '{text}', erwartet: {', '.join(days)}")
-    return cast(DayKey, text)
+    # Returning the matching element of days (rather than casting text) types it as DayKey on every mypy version;
+    # newer ones narrow `text in days` themselves and flag a cast as redundant.
+    for day in days:
+        if day == text:
+            return day
+    raise ValueError(f"Unbekannter Wochentag '{text}', erwartet: {', '.join(days)}")
 
 
 @dataclass
