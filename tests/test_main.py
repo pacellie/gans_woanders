@@ -5,15 +5,10 @@ import openpyxl
 import pandas as pd
 import pytest
 
-from main import (
-    calculate_output_excel,
-    calculate_tip_week,
-    days,
-    decimal_from_hours,
-    get_undistributed_tip_days,
-    hours_from_decimal,
-    split_tip,
-)
+from trinkgeld.calculation import calculate_tip_week, get_undistributed_tip_days, split_tip
+from trinkgeld.hours import decimal_from_hours, hours_from_decimal
+from trinkgeld.report import calculate_output_excel
+from trinkgeld.week import days
 
 
 def cents(amount):
