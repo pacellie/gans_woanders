@@ -84,20 +84,36 @@ def print_week(week):
 
 # Auxiliary functions
 
-def tip(hours, tip_per_hour):
-    return round(hours * tip_per_hour, 2)
-
 def tip_per_hour(tip, hours):
-    return tip / hours;
+    if hours == 0:
+        return 0
+    return tip / hours
+
+def split_tip(total_tip, hours_by_employee):
+    # Split total_tip proportionally to hours, in whole cents, so that the shares add up exactly to total_tip
+    # (largest remainder method: round everyone down, then give the leftover cents to the largest remainders)
+    total_hours = sum(hours_by_employee.values())
+    if total_hours == 0:
+        return { employee_name: 0 for employee_name in hours_by_employee }
+
+    total_cents = round(total_tip * 100)
+    exact_cents = { employee_name: total_cents * hours / total_hours for employee_name, hours in hours_by_employee.items() }
+    cents = { employee_name: int(exact) for employee_name, exact in exact_cents.items() }
+
+    leftover_cents = total_cents - sum(cents.values())
+    by_remainder = sorted(exact_cents, key=lambda employee_name: exact_cents[employee_name] - cents[employee_name], reverse=True)
+    for employee_name in by_remainder[:leftover_cents]:
+        cents[employee_name] += 1
+
+    return { employee_name: c / 100 for employee_name, c in cents.items() }
 
 def hours_from_decimal(decimal):
-    hours = int(decimal)
-    minutes = round((decimal - hours) * 60)
+    hours, minutes = divmod(round(decimal * 60), 60)
     return f"{hours:02}:{minutes:02}"
 
 def decimal_from_hours(hours):
     hours, minutes = map(int, hours.split(':'))
-    return round(hours + (minutes / 60), 2) 
+    return hours + (minutes / 60)
 
 # Read the input excel file and add any new employee names
 
@@ -120,8 +136,10 @@ def parse_input_excel_for_employee(xl, employee_name, week):
     header = sheet[sheet[0] == 'Tag'].index[0]
 
     data = xl.parse(employee_name, header=header)
-    data = data[['Tag', 'Startzeit', 'Endzeit', 'Pause (min)', 'Dauer netto (h)']]
+    data = data[['Tag', 'Typ', 'Startzeit', 'Endzeit', 'Pause (min)', 'Dauer netto (h)']]
     data = data[data['Startzeit'].notnull()]
+    # Only worked shifts (Typ 'A') count; absences like sick leave ('K', 'K (b)') or vacation ('U', 'U (b)') get no tip
+    data = data[data['Typ'].astype(str).str.strip() == 'A']
     
     for _, row in data.iterrows():
         day = row['Tag'][0:2]
@@ -136,17 +154,15 @@ def parse_input_excel_for_employees(xl, weekly_employee_names, week):
 # Iterate through the days and calculate the tip for each day for each employee
 
 def calculate_tips(week):
-    def go(week, day_name):
+    for day_name in days:
         day = week[day_name]
-        metadata = day['metadata']
+        employees = day['employees']
 
-        tph = tip_per_hour(metadata['total_tip'], metadata['total_hours'])
+        hours_by_employee = { employee_name: employee['hours'] for employee_name, employee in employees.items() }
+        tips = split_tip(day['metadata']['total_tip'], hours_by_employee)
 
-        for employee in day['employees'].values():
-            employee['tip'] = tip(employee['hours'], tph)
-
-    for day in days:
-        go(week, day)
+        for employee_name, employee in employees.items():
+            employee['tip'] = tips[employee_name]
 
 # Iterate through each day and calculate the summary for the whole week
 
@@ -159,9 +175,16 @@ def calculate_summary(week):
             we['employees'][employee_name]['hours'] += hours_tip['hours']
             we['employees'][employee_name]['tip'] += hours_tip['tip']
 
-    for employee_name, hours_tip in week[day]['employees'].items():
-        we['employees'][employee_name]['hours'] = round(we['employees'][employee_name]['hours'], 2)
-        we['employees'][employee_name]['tip'] = round(we['employees'][employee_name]['tip'], 2)
+    for employee in we['employees'].values():
+        employee['tip'] = round(employee['tip'], 2)
+
+# Days with tips but without any worked hours: their tips cannot be split
+
+def get_undistributed_tip_days(week):
+    return [
+        day_title for day, day_title in zip(days, day_titles)
+        if week[day]['metadata']['total_tip'] > 0 and week[day]['metadata']['total_hours'] == 0
+    ]
 
 def calculate_tip_week(xl):
     weekly_employee_names, employee_names = get_employee_names(xl)
@@ -237,12 +260,14 @@ def calculate_output_excel(week, employee_names):
 
         ws.merge_cells(f'{col_1}3:{col_2}3')
         ws[f'{col_1}3'] = 'Stunden (gesamt)'
-        ws[f'{col_3}3'] = total_hours
+        ws[f'{col_3}3'] = round(total_hours, 2)
+        ws[f'{col_3}3'].number_format = '0.00'
         ws[f'{col_3}3'].alignment = Alignment(horizontal='right')
 
         ws.merge_cells(f'{col_1}4:{col_2}4')
         ws[f'{col_1}4'] = 'Trinkgeld pro Stunde'
-        ws[f'{col_3}4'] = total_tip_per_hour
+        ws[f'{col_3}4'] = round(total_tip_per_hour, 2)
+        ws[f'{col_3}4'].number_format = '"€"#,##0.00'
         ws[f'{col_3}4'].alignment = Alignment(horizontal='right')
 
         ws[f'{col_1}5'] = 'Stunden'
@@ -265,7 +290,8 @@ def calculate_output_excel(week, employee_names):
 
         ws[f'{col_1}{row}'] = hours
         ws[f'{col_1}{row}'].alignment = Alignment(horizontal='right')
-        ws[f'{col_2}{row}'] = hours_decimal
+        ws[f'{col_2}{row}'] = round(hours_decimal, 2)
+        ws[f'{col_2}{row}'].number_format = '0.00'
         ws[f'{col_3}{row}'] = tip
         ws[f'{col_3}{row}'].number_format = '"€"#,##0.00'
 
@@ -319,6 +345,11 @@ if uploaded_file is not None:
     st.write(f'Trinkgeld wurde berechnet')
 
     week, employee_names, weekly_employee_names = calculate_tip_week(xl)
+
+    undistributed_tip_days = get_undistributed_tip_days(week)
+    if undistributed_tip_days:
+        st.warning(f'Für folgende Tage wurde Trinkgeld eingetragen, aber niemand hat gearbeitet. Dieses Trinkgeld wird nicht verteilt: {", ".join(undistributed_tip_days)}')
+
     tip_excel = calculate_output_excel(week, employee_names)
 
     st.download_button('Download', tip_excel, 'trinkgeld.xlsx')
