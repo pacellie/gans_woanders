@@ -26,13 +26,13 @@ def main():
 
         st.write(f'Trinkgeld wurde berechnet')
 
-        week, employee_names = calculate_tip_week(worked_hours, total_daily_tips)
+        week = calculate_tip_week(worked_hours, total_daily_tips)
 
         undistributed_tip_days = get_undistributed_tip_days(week)
         if undistributed_tip_days:
             st.warning(f'Für folgende Tage wurde Trinkgeld eingetragen, aber niemand hat gearbeitet. Dieses Trinkgeld wird nicht verteilt: {", ".join(undistributed_tip_days)}')
 
-        tip_excel = calculate_output_excel(week, employee_names)
+        tip_excel = calculate_output_excel(week)
 
         st.download_button('Download', tip_excel, 'trinkgeld.xlsx')
 

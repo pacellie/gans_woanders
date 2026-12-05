@@ -1,7 +1,7 @@
 from helpers import make_timesheet, tips
 from trinkgeld.calculation import calculate_tip_week
 from trinkgeld.timesheet import read_worked_hours
-from trinkgeld.week import days
+from trinkgeld.week import EmployeeDay, days
 
 
 def test_only_worked_shifts_count():
@@ -40,8 +40,8 @@ def test_absences_earn_no_tip_end_to_end():
         'Ben': [('Mo', 'A', '02:00')],
         'Sick': [('Mo', 'K (b)', '08:00')],
     })
-    week, _ = calculate_tip_week(read_worked_hours(xl), tips(Mo=80))
+    week = calculate_tip_week(read_worked_hours(xl), tips(Mo=80))
 
-    assert week['Mo']['employees']['Anna']['tip'] == 60
-    assert week['Mo']['employees']['Ben']['tip'] == 20
-    assert week['We']['employees']['Sick'] == {'hours': 0, 'tip': 0}
+    assert week.days['Mo'].employees['Anna'].tip == 60
+    assert week.days['Mo'].employees['Ben'].tip == 20
+    assert week.total.employees['Sick'] == EmployeeDay(hours=0, tip=0)

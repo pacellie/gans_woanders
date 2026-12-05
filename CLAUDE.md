@@ -29,12 +29,12 @@ There is no linter or build step. `requirements.txt` is what Streamlit Cloud ins
 
 `main.py` is the Streamlit UI only; the logic is in the `trinkgeld/` package. Streamlit Cloud runs `main.py`, so keep it as the entry point.
 
-Flow: the user enters the total tip for each weekday (Mo–So) and uploads the timesheet export. `timesheet.read_worked_hours` turns it into plain data, `{employee: {day: hours}}`. `calculation.calculate_tip_week(worked_hours, total_daily_tips)` builds the week and splits the tips, and `report.calculate_output_excel` renders the `openpyxl` workbook into a `BytesIO` for `st.download_button`.
+Flow: the user enters the total tip for each weekday (Mo–So) and uploads the timesheet export. `timesheet.read_worked_hours` turns it into plain data, `{employee: {day: hours}}`. `calculation.calculate_tip_week(worked_hours, total_daily_tips)` builds the `Week` and splits the tips, and `report.calculate_output_excel(week)` renders the `openpyxl` workbook into a `BytesIO` for `st.download_button`.
 
 Dependencies go one way: `main` uses `timesheet`, `calculation` and `report`, which use `week` and `hours`. pandas is only used in `timesheet`, openpyxl only in `report`, and Streamlit only in `main.py`. The UI is in `main()` under `if __name__ == '__main__'`, so `main.py` can be imported without starting it.
 
-- **Week data model** (`week.py`; its docstring has an example): a nested dict keyed by day abbreviation (`Mo`…`So`, plus `We` = whole-week summary). Each day has `metadata` (`total_tip`, `total_hours`) and `employees` (`{name: {hours, tip}}`).
-- **Tip logic** (`calculation.py`): `split_tip` divides each day's tip in proportion to hours, in whole cents (largest remainder method), so the shares always add up exactly to the day's total. `We` sums the per-day values. Hours are kept as exact minutes/60 and only rounded for display.
+- **Week data model** (`week.py`, dataclasses): `Week` has the sorted `employee_names` and `days` (`'Mo'`…`'So'` → `Day`). A `Day` has `title`, `total_tip` and `employees` (name → `EmployeeDay(hours, tip)`), and every day has an entry for every employee. `total_hours` and `tip_per_hour` are computed properties, as is `Week.total`, the whole week as a `Day` titled `Woche`. Nothing is stored twice, so totals can't get out of sync.
+- **Tip logic** (`calculation.py`): `split_tip` divides each day's tip in proportion to hours, in whole cents (largest remainder method), so the shares always add up exactly to the day's total. `Week.total` sums the per-day values. Hours are kept as exact minutes/60 and only rounded for display.
 - **Timesheet export format** (`timesheet.py` is the only module that knows it; samples are in `inputs/`, which is git-ignored):
   - one sheet per employee, where the sheet name is the employee name, plus a sheet named `Übersicht` that is ignored;
   - in each employee sheet, the header row is found by searching column 0 for `Tag`; the columns used are `Tag`, `Typ`, `Startzeit`, `Dauer netto (h)` (format `HH:MM`);

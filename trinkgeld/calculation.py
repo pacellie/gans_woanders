@@ -1,12 +1,6 @@
 """Splitting the daily tips among employees and summarising the week."""
 
-from trinkgeld.week import create_week, day_titles, days
-
-
-def tip_per_hour(tip, hours):
-    if hours == 0:
-        return 0
-    return tip / hours
+from trinkgeld.week import create_week
 
 
 def split_tip(total_tip, hours_by_employee):
@@ -28,53 +22,24 @@ def split_tip(total_tip, hours_by_employee):
     return { employee_name: c / 100 for employee_name, c in cents.items() }
 
 
-def calculate_tips(week):
-    for day_name in days:
-        day = week[day_name]
-        employees = day['employees']
-
-        hours_by_employee = { employee_name: employee['hours'] for employee_name, employee in employees.items() }
-        tips = split_tip(day['metadata']['total_tip'], hours_by_employee)
-
-        for employee_name, employee in employees.items():
-            employee['tip'] = tips[employee_name]
-
-
-def calculate_summary(week):
-    we = week['We']
-
-    for day in days:
-        we['metadata']['total_hours'] += week[day]['metadata']['total_hours']
-        for employee_name, hours_tip in week[day]['employees'].items():
-            we['employees'][employee_name]['hours'] += hours_tip['hours']
-            we['employees'][employee_name]['tip'] += hours_tip['tip']
-
-    for employee in we['employees'].values():
-        employee['tip'] = round(employee['tip'], 2)
-
-
-def get_undistributed_tip_days(week):
-    """Days with tips but without any worked hours: their tips cannot be split."""
-    return [
-        day_title for day, day_title in zip(days, day_titles)
-        if week[day]['metadata']['total_tip'] > 0 and week[day]['metadata']['total_hours'] == 0
-    ]
-
-
 def calculate_tip_week(worked_hours, total_daily_tips):
-    """Build the week from worked hours ({employee: {day: hours}}) and daily tips ({day: tip}), and split the tips.
-
-    Returns the week and the sorted employee names.
-    """
-    employee_names = sorted(worked_hours)
-    week = create_week(total_daily_tips, employee_names)
+    """Build the week from worked hours ({employee: {day: hours}}) and daily tips ({day: tip}), and split the tips."""
+    week = create_week(total_daily_tips, sorted(worked_hours))
 
     for employee_name, hours_by_day in worked_hours.items():
         for day, hours in hours_by_day.items():
-            week[day]['metadata']['total_hours'] += hours
-            week[day]['employees'][employee_name]['hours'] += hours
+            week.days[day].employees[employee_name].hours += hours
 
-    calculate_tips(week)
-    calculate_summary(week)
+    for day in week.days.values():
+        hours_by_employee = { employee_name: employee.hours for employee_name, employee in day.employees.items() }
+        tips = split_tip(day.total_tip, hours_by_employee)
 
-    return week, employee_names
+        for employee_name, employee in day.employees.items():
+            employee.tip = tips[employee_name]
+
+    return week
+
+
+def get_undistributed_tip_days(week):
+    """Titles of the days with tips but without any worked hours: their tips cannot be split."""
+    return [day.title for day in week.days.values() if day.has_undistributed_tip]

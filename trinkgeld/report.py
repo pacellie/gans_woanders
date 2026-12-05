@@ -11,9 +11,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 
-from trinkgeld.calculation import tip_per_hour
 from trinkgeld.hours import hours_from_decimal
-from trinkgeld.week import day_titles, days
 
 EURO_FORMAT = '"€"#,##0.00'
 HOURS_FORMAT = '0.00'
@@ -26,22 +24,22 @@ COLUMNS_PER_DAY = 3
 THIN = Side(border_style='thin', color='000000')
 
 
-def calculate_output_excel(week, employee_names):
+def calculate_output_excel(week):
     wb = Workbook()
     ws = wb.active
 
-    day_keys = days + ['We']
-    columns = [get_column_letter(i) for i in range(1, FIRST_DAY_COLUMN + COLUMNS_PER_DAY * len(day_keys))]
+    report_days = list(week.days.values()) + [week.total]
+    columns = [get_column_letter(i) for i in range(1, FIRST_DAY_COLUMN + COLUMNS_PER_DAY * len(report_days))]
 
     for column in columns:
         ws.column_dimensions[column].width = COLUMN_WIDTH
-    set_borders(ws, columns, end_row=EMPLOYEE_START_ROW + len(employee_names))
-    write_employee_column(ws, employee_names)
+    set_borders(ws, columns, end_row=EMPLOYEE_START_ROW + len(week.employee_names))
+    write_employee_column(ws, week.employee_names)
 
-    for i, (day_key, day_title) in enumerate(zip(day_keys, day_titles + ['Woche'])):
+    for i, day in enumerate(report_days):
         first_column = FIRST_DAY_COLUMN + COLUMNS_PER_DAY * i
         day_columns = [get_column_letter(first_column + offset) for offset in range(COLUMNS_PER_DAY)]
-        write_day(ws, day_columns, day_title, week[day_key], employee_names)
+        write_day(ws, day_columns, day, week.employee_names)
 
     output = BytesIO()
     wb.save(output)
@@ -69,37 +67,36 @@ def write_employee_column(ws, employee_names):
         ws[f'A{row}'] = employee_name
 
 
-def write_day(ws, day_columns, day_title, day, employee_names):
-    metadata = day['metadata']
-    write_day_header(ws, day_columns, day_title, metadata['total_tip'], metadata['total_hours'])
+def write_day(ws, day_columns, day, employee_names):
+    write_day_header(ws, day_columns, day)
 
     for row, employee_name in enumerate(employee_names, start=EMPLOYEE_START_ROW):
-        employee = day['employees'][employee_name]
-        write_day_row(ws, day_columns, row, employee['hours'], employee['tip'])
+        employee = day.employees[employee_name]
+        write_day_row(ws, day_columns, row, employee.hours, employee.tip)
 
 
-def write_day_header(ws, day_columns, day_title, total_tip, total_hours):
+def write_day_header(ws, day_columns, day):
     col_1, col_2, col_3 = day_columns
 
     ws.merge_cells(f'{col_1}1:{col_3}1')
-    ws[f'{col_1}1'] = day_title
+    ws[f'{col_1}1'] = day.title
     ws[f'{col_1}1'].font = Font(size=13, bold=True)
     ws[f'{col_1}1'].alignment = Alignment(horizontal='center', vertical='center')
 
     ws.merge_cells(f'{col_1}2:{col_2}2')
     ws[f'{col_1}2'] = 'Trinkgeld (gesamt)'
-    ws[f'{col_3}2'] = total_tip
+    ws[f'{col_3}2'] = day.total_tip
     ws[f'{col_3}2'].number_format = EURO_FORMAT
 
     ws.merge_cells(f'{col_1}3:{col_2}3')
     ws[f'{col_1}3'] = 'Stunden (gesamt)'
-    ws[f'{col_3}3'] = round(total_hours, 2)
+    ws[f'{col_3}3'] = round(day.total_hours, 2)
     ws[f'{col_3}3'].number_format = HOURS_FORMAT
     ws[f'{col_3}3'].alignment = Alignment(horizontal='right')
 
     ws.merge_cells(f'{col_1}4:{col_2}4')
     ws[f'{col_1}4'] = 'Trinkgeld pro Stunde'
-    ws[f'{col_3}4'] = round(tip_per_hour(total_tip, total_hours), 2)
+    ws[f'{col_3}4'] = round(day.tip_per_hour, 2)
     ws[f'{col_3}4'].number_format = EURO_FORMAT
     ws[f'{col_3}4'].alignment = Alignment(horizontal='right')
 

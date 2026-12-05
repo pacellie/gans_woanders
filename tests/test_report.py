@@ -8,8 +8,7 @@ EURO = '"€"#,##0.00'
 
 
 def render(worked_hours, daily_tips):
-    week, employee_names = calculate_tip_week(worked_hours, daily_tips)
-    return openpyxl.load_workbook(calculate_output_excel(week, employee_names)).active
+    return openpyxl.load_workbook(calculate_output_excel(calculate_tip_week(worked_hours, daily_tips))).active
 
 
 def test_report_day_header():
