@@ -186,7 +186,7 @@ def get_undistributed_tip_days(week):
         if week[day]['metadata']['total_tip'] > 0 and week[day]['metadata']['total_hours'] == 0
     ]
 
-def calculate_tip_week(xl):
+def calculate_tip_week(xl, total_daily_tips):
     weekly_employee_names, employee_names = get_employee_names(xl)
     week = create_week(total_daily_tips, employee_names)
     parse_input_excel_for_employees(xl, weekly_employee_names, week)
@@ -326,30 +326,35 @@ def calculate_output_excel(week, employee_names):
 
 # Streamlit
 
-total_daily_tips = {}
+def main():
+    total_daily_tips = {}
 
-st.title('Trinkgeld Rechner')
+    st.title('Trinkgeld Rechner')
 
-st.write('Tägliches Trinkgeld')
+    st.write('Tägliches Trinkgeld')
 
-columns = st.columns(len(days))
-for col, day, day_title in zip(columns, days, day_titles):
-    total_daily_tips[day] = col.number_input(f'{day_title}:', min_value=0.0, value=0.0, step=0.01, format='%.2f')
+    columns = st.columns(len(days))
+    for col, day, day_title in zip(columns, days, day_titles):
+        total_daily_tips[day] = col.number_input(f'{day_title}:', min_value=0.0, value=0.0, step=0.01, format='%.2f')
 
-st.write('Tägliche Arbeitszeiten')
-uploaded_file = st.file_uploader('Bitte Excel Datei hochladen', type=['xls', 'xlsx'])
+    st.write('Tägliche Arbeitszeiten')
+    uploaded_file = st.file_uploader('Bitte Excel Datei hochladen', type=['xls', 'xlsx'])
 
-if uploaded_file is not None:
-    xl = pd.ExcelFile(uploaded_file)
+    if uploaded_file is not None:
+        xl = pd.ExcelFile(uploaded_file)
 
-    st.write(f'Trinkgeld wurde berechnet')
+        st.write(f'Trinkgeld wurde berechnet')
 
-    week, employee_names, weekly_employee_names = calculate_tip_week(xl)
+        week, employee_names, weekly_employee_names = calculate_tip_week(xl, total_daily_tips)
 
-    undistributed_tip_days = get_undistributed_tip_days(week)
-    if undistributed_tip_days:
-        st.warning(f'Für folgende Tage wurde Trinkgeld eingetragen, aber niemand hat gearbeitet. Dieses Trinkgeld wird nicht verteilt: {", ".join(undistributed_tip_days)}')
+        undistributed_tip_days = get_undistributed_tip_days(week)
+        if undistributed_tip_days:
+            st.warning(f'Für folgende Tage wurde Trinkgeld eingetragen, aber niemand hat gearbeitet. Dieses Trinkgeld wird nicht verteilt: {", ".join(undistributed_tip_days)}')
 
-    tip_excel = calculate_output_excel(week, employee_names)
+        tip_excel = calculate_output_excel(week, employee_names)
 
-    st.download_button('Download', tip_excel, 'trinkgeld.xlsx')
+        st.download_button('Download', tip_excel, 'trinkgeld.xlsx')
+
+# streamlit run executes this file as __main__; importing it (e.g. from tests) does not start the UI
+if __name__ == '__main__':
+    main()
