@@ -1,11 +1,24 @@
-"""Splitting the daily tips among employees and summarising the week."""
+"""Splitting the daily tips among employees."""
 
-from trinkgeld.week import create_week
+from __future__ import annotations
+
+from trinkgeld.week import Week, create_week
 
 
-def split_tip(total_tip, hours_by_employee):
-    # Split total_tip proportionally to hours, in whole cents, so that the shares add up exactly to total_tip
-    # (largest remainder method: round everyone down, then give the leftover cents to the largest remainders)
+def split_tip(total_tip: float, hours_by_employee: dict[str, float]) -> dict[str, float]:
+    """Split a day's tip among employees in proportion to their worked hours.
+
+    Works in whole cents: everyone is rounded down, then the leftover cents go to the
+    employees with the largest remainders, so the shares always add up exactly to total_tip.
+
+    Args:
+        total_tip: The day's total tip in euros, e.g. 16.10.
+        hours_by_employee: Worked hours per employee, e.g. {'Anna': 6.5, 'Ben': 0}.
+
+    Returns:
+        The tip per employee in euros, e.g. {'Anna': 16.10, 'Ben': 0.0}. Everyone gets 0
+        if nobody worked.
+    """
     total_hours = sum(hours_by_employee.values())
     if total_hours == 0:
         return { employee_name: 0 for employee_name in hours_by_employee }
@@ -22,8 +35,17 @@ def split_tip(total_tip, hours_by_employee):
     return { employee_name: c / 100 for employee_name, c in cents.items() }
 
 
-def calculate_tip_week(worked_hours, total_daily_tips):
-    """Build the week from worked hours ({employee: {day: hours}}) and daily tips ({day: tip}), and split the tips."""
+def calculate_tip_week(worked_hours: dict[str, dict[str, float]], total_daily_tips: dict[str, float]) -> Week:
+    """Build the week from the worked hours and split each day's tip among the employees who worked that day.
+
+    Args:
+        worked_hours: Worked hours per employee and day, as returned by timesheet.read_worked_hours,
+            e.g. {'Anna': {'Mo': 6.0}, 'Ben': {}}.
+        total_daily_tips: The tip per day in euros, for every day 'Mo' … 'So', e.g. {'Mo': 16.1, 'Di': 0, …}.
+
+    Returns:
+        The week with hours and tips per employee and day; Week.total has the whole week.
+    """
     week = create_week(total_daily_tips, sorted(worked_hours))
 
     for employee_name, hours_by_day in worked_hours.items():
@@ -40,6 +62,9 @@ def calculate_tip_week(worked_hours, total_daily_tips):
     return week
 
 
-def get_undistributed_tip_days(week):
-    """Titles of the days with tips but without any worked hours: their tips cannot be split."""
+def get_undistributed_tip_days(week: Week) -> list[str]:
+    """List the days with tips but without any worked hours, e.g. ['Montag'].
+
+    Nobody can get these tips, so the UI warns about them instead of dropping them silently.
+    """
     return [day.title for day in week.days.values() if day.has_undistributed_tip]

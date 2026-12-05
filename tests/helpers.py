@@ -1,5 +1,7 @@
 """Shared test helpers (plain functions, imported by the test modules)."""
 
+from __future__ import annotations
+
 from io import BytesIO
 
 import openpyxl
@@ -8,12 +10,13 @@ import pandas as pd
 from trinkgeld.week import days
 
 
-def cents(amount):
+def cents(amount: float) -> int:
+    """Convert euros to whole cents, e.g. 16.1 -> 1610, so sums can be compared exactly."""
     return round(amount * 100)
 
 
-def tips(**per_day):
-    """Daily tips, 0 for every day not given: tips(Mo=10, Di=5)."""
+def tips(**per_day: float) -> dict[str, float]:
+    """Build daily tips for all days, 0 for every day not given, e.g. tips(Mo=10, Di=5)."""
     return {day: float(per_day.get(day, 0)) for day in days}
 
 
@@ -25,11 +28,18 @@ DAY_DATES = {
 }
 
 
-def make_timesheet(employees):
-    """employees: {name: [(day, typ, duration 'HH:MM'), ...]} -> pd.ExcelFile
+def make_timesheet(employees: dict[str, list[tuple[str, str, str]]]) -> pd.ExcelFile:
+    """Build a fake timesheet export in memory.
 
     Mirrors the real export: an 'Übersicht' sheet, then one sheet per employee with a few
     metadata rows, a header row starting with 'Tag', one row per entry and a 'Summe:' row.
+
+    Args:
+        employees: The entries per employee as (day, Typ, duration), e.g.
+            {'Anna': [('Mo', 'A', '06:00'), ('Di', 'K (b)', '08:00')]}.
+
+    Returns:
+        The export, opened like the app opens an upload.
     """
     wb = openpyxl.Workbook()
     overview = wb.active

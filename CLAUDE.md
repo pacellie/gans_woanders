@@ -43,6 +43,12 @@ Dependencies go one way: `main` uses `timesheet`, `calculation` and `report`, wh
 - **Report layout** (`report.py`): column A lists the employees (data starts at row 6), and each day takes a block of 3 columns starting at B, E, H, … W (`Woche`). Rows 1–4 are the day header and totals, row 5 holds the column headers.
 - **Tests** mirror the modules (`tests/test_<module>.py`). Calculation and report tests use plain worked-hours dicts. Timesheet tests build fake exports with `make_timesheet` in `tests/helpers.py` instead of using the real files in `inputs/`, so keep it in sync if the export format changes.
 
+## Conventions
+
+- Every module, class and function has a docstring in Google style: a one-line summary, more lines only for what isn't obvious, and `Args`/`Returns` (with example values) only where dict shapes or units aren't clear from the names.
+- Type hints on all functions, with `from __future__ import annotations` at the top of each module.
+- Comments explain *why* (format quirks of the export, design decisions), not what the code does.
+
 ## Gotchas
 
 - A day with tips but no worked hours can't be split. Its tips stay unpaid, and the UI shows a warning (`get_undistributed_tip_days`). The Woche total tip still includes them.

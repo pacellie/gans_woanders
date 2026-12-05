@@ -1,3 +1,9 @@
+"""Streamlit UI of the tip calculator ("Trinkgeld Rechner").
+
+This file is the entry point that Streamlit Cloud runs (streamlit run main.py). It only handles the UI;
+the logic is in the trinkgeld package.
+"""
+
 import pandas as pd
 import streamlit as st
 
@@ -7,7 +13,11 @@ from trinkgeld.timesheet import read_worked_hours
 from trinkgeld.week import day_titles, days
 
 
-def main():
+def main() -> None:
+    """Show the tip inputs and the timesheet upload, then offer the report for download.
+
+    Streamlit reruns this on every input change, so the report is recalculated whenever the tips change.
+    """
     total_daily_tips = {}
 
     st.title('Trinkgeld Rechner')
